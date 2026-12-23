@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Deux comptes seulement, créés à la main dans Firebase (voir GUIDE.md).
+    function orga() { return request.auth != null && request.auth.token.email == 'organisateur@example.com'; }
+    function equipe() { return orga() || (request.auth != null && request.auth.token.email == 'evaluateur@example.com'); }
+
+    // Réglages et enfants : tout le monde lit, seul l'organisateur modifie.
+    match /config/{id} {
+      allow read: if equipe();
+      allow write: if orga();
+    }
+    match /children/{id} {
+      allow read: if equipe();
+      allow write: if orga();
+    }
+
+    // Coordonnées des parents : organisateur uniquement.
+    match /contacts/{id} {
+      allow read, write: if orga();
+    }
+
+    // Points. Chaque note porte sa version (v) et celle qu'elle remplace (prev).
+    // Si quelqu'un a écrit entre-temps, prev ne correspond plus et le serveur refuse : aucune note n'est écrasée.
+    match /passages/{id} {
+      allow read: if equipe();
+      allow create: if equipe() && note(id, request.resource.data) && request.resource.data.prev == '';
+      allow update: if equipe() && note(id, request.resource.data) && request.resource.data.prev == resource.data.v;
+      allow delete: if orga();
+    }
+
+    // Notes refusées parce qu'une autre existait déjà : l'organisateur choisit laquelle garder.
+    match /conflits/{id} {
+      allow create, update: if equipe() && note(cle(request.resource.data), request.resource.data);
+      allow read, delete: if orga();
+    }
+
+    // Qui note qui en ce moment.
+    match /live/{id} {
+      allow read, delete: if equipe();
+      allow create, update: if equipe() && request.resource.data.keys().hasOnly(['c', 'e', 's', 'by', 'dev', 'ts'])
+        && request.resource.data.by is string && request.resource.data.by.size() <= 40;
+    }
+
+    function cle(p) { return p.c + '_' + string(p.e) + '_' + p.s; }
+    function note(id, p) {
+      return p.keys().hasOnly(['c', 'e', 's', 'h', 'l', 't', 'lt', 'ok', 'by', 'dev', 'v', 'prev', 'ts'])
+        && p.c is string && p.e is int && p.e >= 0 && p.e <= 3 && p.s in ['g', 'f'] && id == cle(p)
+        && p.h is list && p.h.size() <= 300 && p.l is list && p.l.size() <= 6
+        && p.t is int && p.t >= 0 && p.t <= 1200 && p.lt is int && p.lt >= 0 && p.lt <= 5
+        && p.ok == true && p.by is string && p.by.size() <= 40 && p.dev is string
+        && p.v is string && p.v.size() > 0 && p.prev is string && p.ts is number;
+    }
+  }
+}

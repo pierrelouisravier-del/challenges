@@ -1,0 +1,43 @@
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+/* Couleurs relevées sur le logo du comité : vert du contour, vert clair de la carte, orange du ballon. */
+:root{--green:#1d5206;--pale:#e4eab0;--orange:#d95b00;--ink:#17210f;--mut:#56624c;--line:#cfd6c6;--soft:#f3f5ef;--red:#b3261e;color-scheme:light}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--ink);font:400 16px/1.35 Barlow,Arial,sans-serif}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0} h1,h2,h3{font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:3px}
+button{cursor:pointer;touch-action:manipulation;background:#fff;border:1px solid var(--line);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid var(--orange);outline-offset:1px}
+input,select,textarea{border:1px solid #9aa58e;background:#fff;padding:9px 10px;width:100%;min-height:42px}
+label{display:grid;gap:4px;font-weight:500;color:var(--mut);font-size:14px} label input,label select,label textarea{font-size:16px;color:var(--ink);font-weight:400}
+.main{background:var(--orange);border-color:var(--orange);color:#fff}
+.danger{color:var(--red);border-color:var(--red)}
+.mut{color:var(--mut)} .num{font-variant-numeric:tabular-nums}
+.info,.alert{padding:10px 12px;background:var(--soft);border-left:4px solid var(--green)} .alert{border-color:var(--orange);background:#fff3e8}
+.err{color:var(--red);font-weight:600}
+.wait-msg{padding:40px 16px;color:var(--mut)}
+#toast{position:fixed;z-index:50;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));width:max-content;max-width:calc(100vw - 24px);background:var(--green);color:#fff;font-weight:600;padding:10px 16px;border-radius:3px}
+#toast.bad{background:var(--red)}
+#net{font-size:13px;font-weight:500} #net.wait{background:var(--orange);color:#fff;padding:1px 6px}
+.gate{max-width:380px;margin:0 auto;padding:calc(32px + env(safe-area-inset-top,0px)) 20px 32px;display:grid;gap:16px}
+.gate img{justify-self:center} .gate h1{font-size:24px;text-align:center} .gate .main{min-height:52px;font-size:18px}
+/* pavé de saisie */
+.keys{display:grid;gap:8px}
+.key{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:84px;padding:8px 16px;text-align:left;background:var(--orange);border-color:var(--orange);color:#fff}
+.key:active,.lfs button:active{filter:brightness(.88)}
+.kv{font:700 40px/1 "Barlow Condensed",Arial,sans-serif;min-width:48px} .kl{font-size:18px;line-height:1.15} .kn{font-size:18px;min-width:34px;text-align:right}
+.key.neg{background:#fff;color:var(--red);border:2px solid var(--red);min-height:64px}
+.court{grid-template-columns:repeat(3,minmax(0,1fr))}
+.court .z3,.court .z2{grid-template-columns:1fr;gap:1px;text-align:center;padding:6px 4px;min-height:98px;align-content:center;justify-items:center}
+.court .z3 .kl,.court .z2 .kl{font-size:15px} .court .z3 .kn,.court .z2 .kn{text-align:center;min-height:20px;font-size:16px}
+.court .z4,.court .rb{grid-column:1/-1;min-height:62px;padding:4px 16px} .court .z3{background:var(--green);border-color:var(--green)} .court .z2{background:#2b5d86;border-color:#2b5d86} .court .rb{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.lft{margin:16px 0 6px;font-weight:600}
+.lfs{display:grid;grid-template-columns:1fr 1fr;gap:8px} .lfs button{min-height:64px;font-size:16px;font-weight:500;border-width:2px} .lfs b{display:block;font-weight:600;font-size:18px} .lfs [aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.score{font:700 68px/1 "Barlow Condensed",Arial,sans-serif}
