@@ -24,3 +24,4 @@ tr[data-go]{cursor:pointer} tr[data-go]:hover td{background:var(--soft)} tr.on t
 #qr{width:200px} #qr svg{display:block;width:200px;height:200px}
 .small-screen{display:none} @media(max-width:899px){body{min-width:0}#app,#dlg{display:none}.small-screen{display:grid;gap:14px;padding:32px 20px}}
 @media print{.top,.nav,.noprint{display:none!important}#view{padding:0}.two{gap:20px}}
+.code{font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.06em;white-space:nowrap}

@@ -22,7 +22,7 @@ var EX={
 var NAME={po:"Panier d'Or",cb:"Challenge Benjamin"},HOSTS={po:[0,2,3],cb:[0,1,2,3]};
 var ZP={z4:4,z3a:3,z3b:3,z2:2,rb:2},GROUPS=["A","B","C","D"];
 var DEF={tie:[0,1,2,3],tieSet:false,phase:"g",fin:{F:[],M:[]},nfin:6,nreg:3};
-var S={auth:false,role:null,who:ls("po_who")||"",ch:"",cfg:{po:null,cb:null},kids:{},pas:{},con:{},live:{},conf:{},got:{},net:navigator.onLine!==false,sub:[]};
+var S={auth:false,role:null,who:ls("po_who")||"",ch:"",cfg:{po:null,cb:null},kids:{},pas:{},con:{},live:{},conf:{},ev:{},got:{},net:navigator.onLine!==false,sub:[]};
 
 /* ---- petits outils ---- */
 function $(id){return document.getElementById(id)}
@@ -201,7 +201,7 @@ function tap(a,b,d){
 
 /* ---- démarrage et affichage ---- */
 var raf=0,ptr=false,pend=false,draw=function(){};
-function ready(){return S.got.kids&&S.got.pas&&S.got.po&&S.got.cb}
+function ready(){return S.got.me&&S.got.kids&&S.got.pas&&S.got.po&&S.got.cb}
 function sched(){if(!raf)raf=requestAnimationFrame(function(){raf=0;var a=document.activeElement;
   /* on ne redessine pas sous un doigt posé ni pendant une frappe */
   if(ptr||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.closest("[data-hold]"))){pend=true;return}
@@ -214,38 +214,55 @@ function setCh(c){S.ch=c;if(c)ls("po_ch_"+window.APP,c);else ls("po_ch_"+window.
 function start(role,fn){
   draw=fn;S.ch=ls("po_ch_"+window.APP)||"";if(!EX[S.ch])S.ch="";
   DB.onError(function(e){toast("Modification refusée : "+((e&&e.message)||"erreur"),true)});
-  DB.onAuth(function(r){
-    S.sub.forEach(function(f){f()});S.sub=[];S.auth=true;S.role=r===role?r:null;S.got={};S.kids={};S.pas={};S.con={};S.live={};S.conf={};S.cfg={po:null,cb:null};
+  DB.onAuth(function(r,uid){
+    S.sub.forEach(function(f){f()});S.sub=[];S.auth=true;S.role=r===role?r:null;S.got={};S.kids={};S.pas={};S.con={};S.live={};S.conf={};S.ev={};S.cfg={po:null,cb:null};
     if(S.role){
       var err=function(e){toast("Connexion aux données impossible : "+((e&&e.message)||"erreur réseau"),true)};
       var col=function(n,k){S.sub.push(DB.onCol(n,function(v,srv){S[k]=v;S.got[k]=1;if(srv)S.got[k+"Server"]=1;sched()},err))};
       [["config/main","po"],["config/cb","cb"]].forEach(function(x){S.sub.push(DB.onDoc(x[0],function(v){S.cfg[x[1]]=v;S.got[x[1]]=1;sched()},err))});
       col("children","kids");col("passages","pas");col("live","live");
-      if(role==="org"){col("contacts","con");col("conflits","conf")}
+      if(!DB.demo){
+        /* la fiche de l'évaluateur donne son prénom ; sans fiche, ou si l'organisateur la retire, l'accès se ferme */
+        S.got.me=0;
+        S.sub.push(DB.onDoc((role==="org"?"admins/":"evaluateurs/")+uid,function(v,srv){
+          if(v){if(role==="eval")S.who=v.name;S.got.me=1;sched()}
+          else if(srv){try{sessionStorage.setItem("po_msg",role==="org"?"Ce compte n'est pas déclaré organisateur dans Firebase (collection admins).":"Cet accès a été retiré. Demandez un nouveau code à l'organisateur.")}catch(e){}DB.logout()}
+        },err));
+      }else S.got.me=1;
+      if(role==="org"){col("contacts","con");col("evaluateurs","ev");col("conflits","conf")}
     }
     sched();
   });
 }
+var invite="";
+/* lien personnel : #code=XXXX-XXXX, retiré de l'adresse aussitôt lu */
+function readInvite(){var m=/^#code=([\w-]+)$/.exec(location.hash);if(m){invite=m[1];history.replaceState(null,"","#/")}return!!m}
 function gate(title,role){
+  var org=role==="org",msg="";try{msg=sessionStorage.getItem("po_msg")||"";sessionStorage.removeItem("po_msg")}catch(e){}
+  if(invite&&!DB.demo&&!org)setTimeout(function(){invite="";var f=document.querySelector("form.gate");if(f)f.requestSubmit()},0);
   return'<form class="gate" data-role="'+role+'"><img src="img/logo.png" alt="Comité de basket 12 48" width="200" height="171"><h1>'+title+'</h1>'+
-    '<label>Votre prénom<input id="g-who" maxlength="40" autocomplete="given-name" value="'+esc(S.who)+'"></label>'+
-    (DB.demo?'<p class="info">Mode démo : aucun code demandé, les données restent sur cet appareil.</p>':'<label>Code d\'accès<input id="g-code" type="password" autocomplete="off" autocapitalize="none"></label>')+
-    '<p class="err" id="g-err" role="alert" hidden></p><button class="main">Entrer</button></form>';
+    (org||DB.demo?'<label>Votre prénom<input id="g-who" maxlength="40" autocomplete="given-name" value="'+esc(S.who)+'"></label>':'')+
+    (DB.demo?'<p class="info">Mode démo : aucun code demandé, les données restent sur cet appareil.</p>'
+      :org?'<label>Adresse e-mail<input id="g-mail" type="email" autocomplete="username"></label><label>Mot de passe<input id="g-code" type="password" autocomplete="current-password"></label>'
+      :'<label>Votre code personnel<input id="g-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" value="'+esc(invite)+'"></label>')+
+    '<p class="err" id="g-err" role="alert"'+(msg?'':' hidden')+'>'+esc(msg)+'</p><button class="main">Entrer</button></form>';
 }
 document.addEventListener("submit",async function(e){
   var f=e.target;if(!f.classList.contains("gate"))return;e.preventDefault();
-  var who=$("g-who").value.trim(),code=$("g-code")?$("g-code").value.trim():"",er=function(m){$("g-err").textContent=m;$("g-err").hidden=false};
-  if(!who)return er("Indiquez votre prénom : il apparaît à côté de vos notes.");
-  if(!DB.demo&&!code)return er("Entrez le code d'accès.");
-  S.who=who;ls("po_who",who);var b=f.querySelector("button");b.disabled=true;
-  try{await DB.login(f.dataset.role,code)}
+  var w=$("g-who"),who=w?w.value.trim():"",mail=$("g-mail")?$("g-mail").value.trim():"",code=$("g-code")?$("g-code").value.trim():"",er=function(m){$("g-err").textContent=m;$("g-err").hidden=false};
+  if(w&&!who)return er("Indiquez votre prénom : il apparaît à côté de vos notes.");
+  if($("g-mail")&&!mail)return er("Entrez votre adresse e-mail.");
+  if(!DB.demo&&!code)return er($("g-mail")?"Entrez votre mot de passe.":"Entrez votre code.");
+  if(w){S.who=who;ls("po_who",who)}
+  var b=f.querySelector("button");b.disabled=true;
+  try{await DB.login(f.dataset.role,code,mail)}
   catch(x){b.disabled=false;var k=(x&&x.code)||"";
-    er(/network/.test(k)?"Pas de réseau. La première connexion a besoin d'Internet.":/too-many/.test(k)?"Trop d'essais. Patientez quelques minutes.":/credential|password|user-not-found/.test(k)?"Code incorrect.":"Connexion impossible ("+(k||x)+").")}
+    er(/network/.test(k)?"Pas de réseau. La première connexion a besoin d'Internet.":/too-many/.test(k)?"Trop d'essais. Patientez quelques minutes.":/credential|password|user-not-found/.test(k)?($("g-mail")?"Adresse ou mot de passe incorrect.":"Code incorrect."):/invalid-email/.test(k)?"Adresse e-mail incorrecte.":"Connexion impossible ("+(k||x)+").")}
 });
 async function logout(){
   if(!DB.demo&&(Object.keys(outbox()).length||DB.pending()))return toast("Des notes attendent encore le réseau. Reconnectez-vous à Internet avant de quitter.",true);
   Object.keys(lastLive).forEach(endLive);ls(DR,null);setCh("");await DB.logout();
 }
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
-window.C={DB:DB,S:S,$:$,esc:esc,ls:ls,fmt:fmt,pl:pl,toast:toast,ex:ex,host:host,cfg:cfg,cpath:cpath,phase:phase,exName:exName,kid:kid,name:name,kids:kids,pid:pid,pas:pas,pts:pts,byOrder:byOrder,queues:queues,doneIn:doneIn,find:find,calc:calc,ranking:ranking,rankOf:rankOf,dip:dip,finAlerts:finAlerts,draft:draft,dropDraft:dropDraft,openDraft:openDraft,liveBy:liveBy,setLive:setLive,endLive:endLive,save:save,delKid:delKid,csv:csv,pad:pad,total:total,tap:tap,ready:ready,sched:sched,setCh:setCh,start:start,gate:gate,logout:logout,NAME:NAME,GROUPS:GROUPS,uid:uid};
+window.C={DB:DB,S:S,$:$,esc:esc,ls:ls,fmt:fmt,pl:pl,toast:toast,ex:ex,host:host,cfg:cfg,cpath:cpath,phase:phase,exName:exName,kid:kid,name:name,kids:kids,pid:pid,pas:pas,pts:pts,byOrder:byOrder,queues:queues,doneIn:doneIn,find:find,calc:calc,ranking:ranking,rankOf:rankOf,dip:dip,finAlerts:finAlerts,draft:draft,dropDraft:dropDraft,openDraft:openDraft,liveBy:liveBy,setLive:setLive,endLive:endLive,save:save,delKid:delKid,csv:csv,pad:pad,total:total,tap:tap,ready:ready,sched:sched,setCh:setCh,start:start,readInvite:readInvite,gate:gate,logout:logout,NAME:NAME,GROUPS:GROUPS,uid:uid};
 })();

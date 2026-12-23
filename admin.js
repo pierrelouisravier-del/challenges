@@ -3,7 +3,7 @@
 "use strict";
 var S=C.S,DB=C.DB,esc=C.esc,$=C.$,u={ask:"",mode:"g",grp:"",sex:"",isex:"F",igrp:"A",imp:"",hit:0},ed=null,frame=false;
 function route(){return location.hash.replace(/^#\/?/,"").split("/").filter(Boolean)}
-var TABS=[["suivi","Suivi"],["joueurs","Joueurs"],["classement","Classements"],["region","Région"],["reglages","Réglages"]];
+var TABS=[["suivi","Suivi"],["joueurs","Joueurs"],["classement","Classements"],["region","Région"],["evaluateurs","Évaluateurs"],["reglages","Réglages"]];
 function link(id){return"#/joueurs/"+esc(id)}
 function opt(v,t,c){return'<option value="'+esc(v)+'"'+(v===c?" selected":"")+'>'+esc(t)+'</option>'}
 function nth(n){return n+(n===1?"er":"e")}
@@ -11,7 +11,7 @@ function hour(t){return new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",m
 
 function draw(){
   var a=$("app");if(!S.auth)return;
-  if(!S.role){frame=false;if($("dlg").open)$("dlg").close();if(!$("g-who"))a.innerHTML=C.gate("Espace organisateur","org");return}
+  if(!S.role){frame=false;if($("dlg").open)$("dlg").close();if(!document.querySelector(".gate"))a.innerHTML=C.gate("Espace organisateur","org");return}
   if(!C.ready()){frame=false;a.innerHTML='<p class="wait-msg">Chargement des données…</p>';return}
   if(!S.ch)C.setCh("cb");
   if(!frame){
@@ -24,9 +24,9 @@ function draw(){
   $("phase").textContent=C.phase()==="f"?"Finales en cours":"Phase de groupes";
   $("nav").innerHTML=TABS.map(function(t){return'<a href="#/'+t[0]+'"'+(t[0]===v?' aria-current="page"':'')+'>'+t[1]+'</a>'}).join("");
   var side=document.querySelector(".side"),sy=side?side.scrollTop:0;
-  $("view").innerHTML=v==="joueurs"?vJoueurs(r[1]):v==="classement"?vClass():v==="region"?vRegion():v==="reglages"?vRegl():vSuivi();
+  $("view").innerHTML=v==="joueurs"?vJoueurs(r[1]):v==="classement"?vClass():v==="region"?vRegion():v==="evaluateurs"?vEval(r[1]):v==="reglages"?vRegl():vSuivi();
   if((side=document.querySelector(".side")))side.scrollTop=sy;
-  if(v==="reglages")qr();
+  if(v==="evaluateurs"&&$("qr"))qr(S.ev[r[1]]);
 }
 /* ---- suivi ---- */
 function clashes(){return Object.keys(S.conf).map(function(id){return Object.assign({id:id},S.conf[id])}).filter(function(n){var k=C.kid(n.c);return k&&k.ch===S.ch})}
@@ -91,11 +91,20 @@ function vRegl(){
   return'<div class="two"><div class="stack"><section class="form"><h2>Épreuves</h2>'+C.ex().map(function(x,e){return'<label>Nom de l\'épreuve '+(e+1)+'<input data-name="'+e+'" value="'+esc(C.exName(e))+'"></label>'}).join("")+
     '<label>Épreuve qui prime en cas d\'égalité<select data-cfg="tie">'+C.ex().map(function(x,e){return opt(String(e),C.exName(e),String(c.tie[0]))}).join("")+'</select></label>'+(c.tieSet?'':'<p class="alert">Vérifiez dans le règlement quelle épreuve départage les égalités, puis choisissez-la ici.</p>')+
     '<div class="line"><label>Finalistes par classement<input type="number" min="1" max="30" data-cfg="nfin" value="'+c.nfin+'"></label><label>Qualifiés en région par classement<input type="number" min="1" max="30" data-cfg="nreg" value="'+c.nreg+'"></label></div></section></div>'+
-    '<div class="stack"><section class="form"><h2>Inviter les évaluateurs</h2><p>Ils scannent ce QR code avec leur téléphone. Donnez-leur le code d\'accès de vive voix.</p><div id="qr"></div><p id="qru" style="overflow-wrap:anywhere"></p></section>'+
-    (DB.demo?'':'<form class="form" id="codes"><h2>Changer un code d\'accès</h2><p class="mut">Les appareils déjà connectés devront entrer le nouveau code.</p><label>Quel code<select name="role">'+opt("eval","Évaluateurs")+opt("org","Organisateur")+'</select></label><div class="line"><label>Code actuel<input name="old" type="password" autocomplete="off" required></label><label>Nouveau code, 8 caractères minimum<input name="neu" type="password" autocomplete="off" minlength="8" required></label></div><button style="justify-self:start">Changer le code</button></form>')+
+    '<div class="stack">'+
+    (DB.demo?'':'<form class="form" id="codes"><h2>Changer mon mot de passe</h2><p class="mut">Vous devrez vous reconnecter avec le nouveau mot de passe.</p><div class="line"><label>Mot de passe actuel<input name="old" type="password" autocomplete="off" required></label><label>Nouveau, 8 caractères minimum<input name="neu" type="password" autocomplete="off" minlength="8" required></label></div><button style="justify-self:start">Changer</button></form>')+
     '<section class="form"><h2>Après l\'événement</h2><p>Exportez les résultats, puis effacez les joueurs, leurs notes et les coordonnées des parents. L\'autre concours n\'est pas touché.</p>'+(u.ask==="wipe"?'<div class="alert form"><b>Effacer définitivement '+C.pl(C.kids().length,"joueur")+' du concours '+C.NAME[S.ch]+' ?</b><div class="line"><button class="danger" data-act="wipe">Tout effacer</button><button data-act="ask" data-v="">Annuler</button></div></div>':'<button class="danger" data-act="ask" data-v="wipe" style="justify-self:start">Effacer les données</button>')+'</section></div></div>';
 }
-function qr(){var a=new URL("./",location.href).href,k=window.LIB.qrcode(0,"M");k.addData(a);k.make();$("qr").innerHTML=k.createSvgTag({cellSize:5,margin:8,scalable:true});$("qru").textContent=a}
+function invit(v){return new URL("./",location.href.split("#")[0]).href+"#code="+v.code}
+function vEval(id){
+  var l=Object.keys(S.ev).sort(function(a,b){return S.ev[a].name.localeCompare(S.ev[b].name)}),s=S.ev[id];
+  return'<div class="cols"><section><h2>'+(l.length?C.pl(l.length,"évaluateur"):"Aucun évaluateur")+'</h2><p class="mut" style="margin:4px 0 12px">Chaque évaluateur a son code personnel. Les accès valent pour les deux concours.</p>'+
+    (l.length?'<table><tr><th>Prénom</th><th>Code</th><th></th></tr>'+l.map(function(i){var v=S.ev[i];return'<tr data-go="#/evaluateurs/'+esc(i)+'"'+(i===id?' class="on"':'')+'><td><a href="#/evaluateurs/'+esc(i)+'"><b>'+esc(v.name)+'</b></a></td><td class="code">'+esc(v.code)+'</td><td class="n"><button data-act="copy" data-id="'+esc(i)+'">Copier le lien</button></td></tr>'}).join("")+'</table>':'')+'</section>'+
+    '<aside class="side"><div class="stack">'+(s?'<section class="form"><h2>'+esc(s.name)+'</h2><p>À scanner avec le téléphone de l\'évaluateur : il est connecté directement.</p><div id="qr"></div><p>Ou code à saisir : <b class="code">'+esc(s.code)+'</b></p><p id="qru" class="mut" style="overflow-wrap:anywhere"></p>'+
+      (u.ask===id?'<div class="alert form"><b>Retirer l\'accès de '+esc(s.name)+' ?</b><p>Ses notes déjà enregistrées sont gardées.</p><div class="line"><button class="danger" data-act="delev" data-id="'+esc(id)+'">Retirer</button><button data-act="ask" data-v="">Annuler</button></div></div>':'<button class="danger" data-act="ask" data-v="'+esc(id)+'" style="justify-self:start">Retirer cet accès</button>')+'</section>':'')+
+    '<form class="form" id="addev"><h2>Ajouter des évaluateurs</h2><label>Prénoms, un par ligne<textarea name="names" rows="5" required></textarea></label><button class="main">Créer les accès</button></form></div></aside></div>';
+}
+function qr(v){if(!v)return;var a=invit(v),k=window.LIB.qrcode(0,"M");k.addData(a);k.make();$("qr").innerHTML=k.createSvgTag({cellSize:5,margin:8,scalable:true});$("qru").textContent=a}
 
 /* ---- fenêtre de correction ---- */
 function dlg(){
@@ -149,6 +158,8 @@ document.addEventListener("click",function(e){
   else if(a==="back"){u.ask="";DB.merge(C.cpath(),{phase:"g"})}
   else if(a==="del"){u.ask="";C.delKid(b.dataset.id);location.hash="#/joueurs"}
   else if(a==="wipe"){u.ask="";C.kids().forEach(function(k){C.delKid(k.id)});DB.merge(C.cpath(),{phase:"g",fin:{F:[],M:[]}});C.toast("Données effacées")}
+  else if(a==="delev"){u.ask="";DB.del("evaluateurs/"+b.dataset.id);location.hash="#/evaluateurs";C.toast("Accès retiré")}
+  else if(a==="copy"){var t=invit(S.ev[b.dataset.id]);navigator.clipboard.writeText(t).then(function(){C.toast("Lien copié")},function(){C.toast("Copie impossible, recopiez le lien affiché.",true)})}
   else if(a==="keep"&&x)DB.del("conflits/"+b.dataset.id);
   else if(a==="take"&&x){var p=C.pas(x.c,x.e,x.s),n=Object.assign({},x,{v:C.uid(),prev:p?p.v||"":""});DB.set("passages/"+C.pid(x.c,x.e,x.s),n);DB.del("conflits/"+b.dataset.id)}
   else if(a==="import"){var rows=parse($("imp").value);if(!rows.length)return C.toast("Aucune ligne valide. Il faut au moins un prénom et un nom par ligne.",true);u.imp=$("imp").value="";add(rows)}
@@ -158,9 +169,17 @@ document.addEventListener("click",function(e){
 document.addEventListener("submit",async function(e){
   var f=e.target;
   if(f.id==="add"){e.preventDefault();var g=function(n){return f.elements[n].value.trim()};if(!g("first")||!g("last"))return;if(add([[g("first"),g("last"),g("club")]])){f.elements.first.value=f.elements.last.value="";f.elements.first.focus()}}
+  if(f.id==="addev"){e.preventDefault();
+    var l=f.elements.names.value.split(/[\n,;]+/).map(function(x){return x.trim().slice(0,40)}).filter(Boolean),bt=f.querySelector("button"),last="",ok=0,bad=[];if(!l.length)return;
+    bt.disabled=true;bt.textContent="Création en cours";
+    for(var i=0;i<l.length;i++){try{last=await DB.addEval(l[i]);ok++}catch(x){
+      bad=l.slice(i);var k=(x&&x.code)||"";
+      C.toast(/admin-restricted|operation-not-allowed/.test(k)?"Firebase refuse la création de comptes. Dans Authentication, Paramètres, Actions des utilisateurs, cochez « Activer la création ».":/network/.test(k)?"Pas de réseau, réessayez.":/too-many|quota/.test(k)?"Trop de créations d'un coup. Réessayez dans une heure.":"Création impossible : "+(k||x),true);break}}
+    f.elements.names.value=bad.join("\n");bt.disabled=false;bt.textContent="Créer les accès";document.activeElement.blur();
+    if(ok){if(!bad.length)C.toast(C.pl(ok,"accès créé","accès créés"));location.hash="#/evaluateurs/"+last}C.sched()}
   if(f.id==="codes"){e.preventDefault();var b=f.querySelector("button"),E=f.elements;b.disabled=true;
-    try{await DB.changeCode(E.role.value,E.old.value.trim(),E.neu.value.trim());f.reset();C.toast("Code changé")}
-    catch(x){C.toast(/credential|wrong-password/.test((x&&x.code)||"")?"Le code actuel est incorrect.":"Changement impossible : "+((x&&x.message)||x),true)}
+    try{await DB.changeCode(E.old.value.trim(),E.neu.value.trim());f.reset();C.toast("Mot de passe changé")}
+    catch(x){C.toast(/credential|wrong-password/.test((x&&x.code)||"")?"Le mot de passe actuel est incorrect.":"Changement impossible : "+((x&&x.message)||x),true)}
     b.disabled=false}
 });
 document.addEventListener("change",function(e){

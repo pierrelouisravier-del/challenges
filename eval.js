@@ -13,8 +13,9 @@ function tabs(on){
 function show(html,cls){var a=$("app");a.className=cls||"";a.innerHTML=html;if(location.hash!==lastHash){lastHash=location.hash;scrollTo(0,0)}}
 
 function draw(){
+  var inv=C.readInvite();
   if(!S.auth)return;
-  if(!S.role){leave();if(!$("g-who"))show(C.gate("Espace évaluateurs","eval"));return}
+  if(!S.role){leave();if(inv||!document.querySelector(".gate"))show(C.gate("Espace évaluateurs","eval"));return}
   if(!C.ready())return show(top("Challenges 12/48")+'<p class="wait-msg">Chargement de la liste. Si l\'écran reste ainsi, vérifiez le réseau.</p>');
   if(!S.ch){leave();return show(top("Bonjour "+esc(S.who),'<button data-act="logout">Quitter</button>')+
     '<div class="sec"><h2>Quel concours évaluez-vous ?</h2></div><div class="rows">'+Object.keys(C.NAME).map(function(c){return'<button class="r big" style="border-width:0 0 1px" data-act="ch" data-v="'+c+'"><span class="i">›</span><b>'+C.NAME[c]+'</b><span></span></button>'}).join("")+'</div>')}
